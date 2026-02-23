@@ -222,6 +222,21 @@ def computeMOPSDescriptors(image, features):
         # helper functions that might be useful
         # Note: use grayImage to compute features on, not the input image
         # TODO-BLOCK-BEGIN
+        x, y, angle, _ = f
+        theta = math.radians(angle)
+        
+        #move feature to origin
+        t1 = get_trans_mx(np.array([-x,-y]))
+        #rotate
+        r = get_rot_mx(theta)
+        #scale to 8x8
+        scale = 8.0/40.0
+        s = get_scale_mx(scale, scale)
+        #move to descriptor center
+        t2 = get_trans_mx(np.array([(windowSize - 1) / 2.0, (windowSize - 1) / 2.0]))
+
+        M = t2 @ s @ r @ t1
+        transMx = M[:2, :]
 
         # TODO-BLOCK-END
 
@@ -235,6 +250,16 @@ def computeMOPSDescriptors(image, features):
         # define as less than 1e-10) then set the descriptor
         # vector to zero. Lastly, write the vector to desc.
         # TODO-BLOCK-BEGIN
+        #flatten into length 64 vector
+        patch = destImage.flatten().astype(np.float32)
+        #compute mean and std
+        mean = np.mean(patch)
+        std = np.std(patch)
+        #if variance too small set descriptor to 0
+        if std < 1e-10:
+             desc[i] = np.zeros(windowSize * windowSize, dtype=np.float32)
+        else:
+             desc[i] = (patch - mean) / std
         
         # TODO-BLOCK-END
 
