@@ -1,4 +1,5 @@
 import math
+from pyexpat import features
 import cv2
 import numpy as np
 import scipy
@@ -93,7 +94,25 @@ def computeHarrisValues(srcImage):
         # orientation for each pixel and store it in 'orientationImage.'
         # TODO-BLOCK-BEGIN
 
-        raise NotImplementedError("TODO Unimplemented")
+
+        # Gradients (3x3 Sobel), repeat border values
+        Ix = ndimage.sobel(srcImage, axis=1, mode='nearest')  # x-derivative (cols)
+        Iy = ndimage.sobel(srcImage, axis=0, mode='nearest')  # y-derivative (rows)
+
+        # Orientation in degrees: 0 points right, CCW positive
+        orientationImage = np.degrees(np.arctan2(Iy, Ix)).astype(np.float32)
+
+        # Harris matrix components with circularly symmetric weights:
+        # use Gaussian filtering (effectively weighting local neighborhood)
+        Ixx = ndimage.gaussian_filter(Ix * Ix, sigma=0.5, mode='nearest')
+        Iyy = ndimage.gaussian_filter(Iy * Iy, sigma=0.5, mode='nearest')
+        IIxy = ndimage.gaussian_filter(Ix * Iy, sigma=0.5, mode='nearest')
+
+        # Corner strength: det(H) - 0.1 * trace(H)^2
+        detH = Ixx * Iyy - IIxy * IIxy
+        traceH = Ixx + Iyy
+        harrisImage = (detH - 0.1 * (traceH ** 2)).astype(np.float32)
+
         # TODO-BLOCK-END
 
         return harrisImage, orientationImage
@@ -118,7 +137,15 @@ def computeLocalMaximaHelper(harrisImage):
         # TODO 2: Compute the local maxima image
         # TODO-BLOCK-BEGIN
 
-        raise NotImplementedError("TODO Unimplemented")
+
+        # 7x7 local maximum filter; outside treated as -inf so borders aren't promoted
+        max_filt = ndimage.maximum_filter(
+            harrisImage, size=7, mode='constant', cval=-np.inf
+        )
+
+        destImage = (harrisImage == max_filt)
+
+
         # TODO-BLOCK-END
 
         return destImage
@@ -150,10 +177,17 @@ def detectCorners(harrisImage, orientationImage):
         # Return features, a list of all such features.
         # TODO-BLOCK-BEGIN
 
-        raise NotImplementedError("TODO Unimplemented")
-        # TODO-BLOCK-END
+        is_max = computeLocalMaximaHelper(harrisImage)
+
+        ys, xs = np.where(is_max)
+        for y, x in zip(ys, xs):
+            features.append((int(x), int(y),
+                            float(orientationImage[y, x]),
+                            float(harrisImage[y, x])))
 
         return features
+        # TODO-BLOCK-END
+
 
 
 ## Compute MOPS Descriptors ############################################################
@@ -189,7 +223,6 @@ def computeMOPSDescriptors(image, features):
         # Note: use grayImage to compute features on, not the input image
         # TODO-BLOCK-BEGIN
 
-        raise NotImplementedError("TODO Unimplemented")
         # TODO-BLOCK-END
 
         # Call the warp affine function to do the mapping
@@ -202,8 +235,7 @@ def computeMOPSDescriptors(image, features):
         # define as less than 1e-10) then set the descriptor
         # vector to zero. Lastly, write the vector to desc.
         # TODO-BLOCK-BEGIN
-
-        raise NotImplementedError("TODO Unimplemented")
+        
         # TODO-BLOCK-END
 
     return desc
