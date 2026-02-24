@@ -139,11 +139,13 @@ def computeLocalMaximaHelper(harrisImage):
 
 
         # 7x7 local maximum filter; outside treated as -inf so borders aren't promoted
-        max_filt = ndimage.maximum_filter(
-            harrisImage, size=7, mode='constant', cval=-np.inf
-        )
+        max_response = scipy.ndimage.maximum_filter(
+        harrisImage,
+        size=7,
+        mode='nearest'
+    )
 
-        destImage = (harrisImage == max_filt)
+        destImage = (harrisImage == max_response)
 
 
         # TODO-BLOCK-END
@@ -180,10 +182,14 @@ def detectCorners(harrisImage, orientationImage):
         is_max = computeLocalMaximaHelper(harrisImage)
 
         ys, xs = np.where(is_max)
+
         for y, x in zip(ys, xs):
-            features.append((int(x), int(y),
-                            float(orientationImage[y, x]),
-                            float(harrisImage[y, x])))
+            features.append(
+                (x,
+                y,
+                orientationImage[y, x],
+                harrisImage[y, x])
+            )
 
         return features
         # TODO-BLOCK-END
@@ -222,20 +228,28 @@ def computeMOPSDescriptors(image, features):
         # helper functions that might be useful
         # Note: use grayImage to compute features on, not the input image
         # TODO-BLOCK-BEGIN
+        
+       # unpack feature (they are stored as x, y, angle, scale)
         x, y, angle, _ = f
         theta = math.radians(angle)
-        
-        #move feature to origin
-        t1 = get_trans_mx(np.array([-x,-y]))
-        #rotate
-        r = get_rot_mx(theta)
-        #scale to 8x8
-        scale = 8.0/40.0
-        s = get_scale_mx(scale, scale)
-        #move to descriptor center
-        t2 = get_trans_mx(np.array([(windowSize - 1) / 2.0, (windowSize - 1) / 2.0]))
 
-        M = t2 @ s @ r @ t1
+        # 1️ Move descriptor center to origin
+        T1 = get_trans_mx(np.array([-x,
+                                    -y]))
+
+        # 2️ Scale 8x8 → 40x40
+        scale = 40.0 / windowSize
+        S = get_scale_mx(1/scale, 1/scale)
+
+        # 3️ Rotate
+        R = get_rot_mx(theta)
+
+        # 4️ Translate to feature location
+        T2 = get_trans_mx(np.array([4, 4]))
+
+        # Combine (RIGHT TO LEFT application)
+        M = T2 @ S @ R @ T1
+
         transMx = M[:2, :]
 
         # TODO-BLOCK-END
@@ -251,16 +265,16 @@ def computeMOPSDescriptors(image, features):
         # vector to zero. Lastly, write the vector to desc.
         # TODO-BLOCK-BEGIN
         #flatten into length 64 vector
-        patch = destImage.flatten().astype(np.float32)
-        #compute mean and std
+        patch = destImage.flatten()
+
         mean = np.mean(patch)
         std = np.std(patch)
-        #if variance too small set descriptor to 0
-        if std < 1e-10:
-             desc[i] = np.zeros(windowSize * windowSize, dtype=np.float32)
+
+        if (std*std) < 1e-10:
+            vec = np.zeros_like(patch)
         else:
-             desc[i] = (patch - mean) / std
-        
+            vec = (patch - mean) / std
+        desc[i,:] = vec
         # TODO-BLOCK-END
 
     return desc
