@@ -1,6 +1,6 @@
 import numpy as np
 import cv2
-from feature_detection import computeHarrisValues, detectCorners, computeMOPSDescriptors, computeLocalMaximaHelper
+from feature_detection import computeHarrisValues, detectCorners, computeMOPSDescriptors, computeLocalMaximaHelper,produceMatches
 import traceback
 
 from PIL import Image
@@ -30,6 +30,12 @@ def compare_cv2_points(pnt1, pnt2):
     if not np.isclose(pnt1[2],pnt2[2],rtol=1e-3,atol=1e-5): return False
     if not np.isclose(pnt1[3],pnt2[3],rtol=1e-3,atol=1e-5): return False
     return True
+
+def compare_match(a, b, rtol=1e-6, atol=1e-6):
+    """Compare single match tuples (i, j, score)."""
+    if int(a[0]) != int(b[0]): return False
+    if int(a[1]) != int(b[1]): return False
+    return np.isclose(float(a[2]), float(b[2]), rtol=rtol, atol=atol)
 
 # Testing function
 def try_this(todo, run, truth, compare, *args, **kargs):
@@ -106,3 +112,62 @@ try_this(2, computeLocalMaximaHelper, loaded['c'], compare_array, loaded['a'])
 try_this(3, detectCorners, d, compare_cv2_points, loaded['a'], loaded['b'])
 
 try_this('4 and/or 5', computeMOPSDescriptors, loaded['f'], compare_array, image, d)
+out = computeMOPSDescriptors(image, d)
+print("max abs diff:", np.max(np.abs(out - loaded['f'])))
+print("mean abs diff:", np.mean(np.abs(out - loaded['f'])))
+print("first row diff:", np.max(np.abs(out[0] - loaded['f'][0])))
+
+print("\n====================")
+print("Tests for TODO 6 (produceMatches)")
+print("====================")
+
+def compare_match(a, b, rtol=1e-6, atol=1e-6):
+    if int(a[0]) != int(b[0]): return False
+    if int(a[1]) != int(b[1]): return False
+    return np.isclose(float(a[2]), float(b[2]), rtol=rtol, atol=atol)
+
+# ---- Test 6a: basic ratio test correctness ----
+desc1 = np.array([
+    [0., 0.],
+    [10., 10.]
+], dtype=np.float32)
+
+desc2 = np.array([
+    [0., 0.],
+    [1., 1.],
+    [10., 10.]
+], dtype=np.float32)
+
+truth6a = [
+    (0, 0, 1.0/2.0),
+    (1, 2, 1.0/162.0)
+]
+try_this("6a", produceMatches, truth6a, compare_match, desc1, desc2)
+
+# ---- Test 6b: less than two features in image2 => score should be 0 ----
+desc1_b = np.array([[0., 0.], [1., 1.]], dtype=np.float32)
+desc2_b = np.array([[0., 0.]], dtype=np.float32)
+
+truth6b = [
+    (0, 0, 0.0),
+    (1, 0, 0.0)
+]
+try_this("6b", produceMatches, truth6b, compare_match, desc1_b, desc2_b)
+
+# ---- Test 6c: empty input edge case ----
+desc1_c = np.zeros((0, 2), dtype=np.float32)
+desc2_c = np.array([[0., 0.]], dtype=np.float32)
+
+truth6c = []
+try_this("6c", produceMatches, truth6c, compare_match, desc1_c, desc2_c)
+
+# ---- Test 6d: verifies "two best" selection is correct ----
+desc1_d = np.array([[0., 0.]], dtype=np.float32)
+desc2_d = np.array([
+    [5., 0.],   # SSD=25
+    [3., 0.],   # SSD=9  (best)
+    [4., 0.],   # SSD=16 (second best)
+], dtype=np.float32)
+
+truth6d = [(0, 1, 9.0/16.0)]
+try_this("6d", produceMatches, truth6d, compare_match, desc1_d, desc2_d)

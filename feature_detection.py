@@ -315,7 +315,35 @@ def produceMatches(desc_img1, desc_img2):
     # feature in the second image.
     # TODO-BLOCK-BEGIN
 
-    raise NotImplementedError("TODO Unimplemented")
+    # Cssd between every descriptor in img1 and every descriptor in img2
+    D = spatial.distance.cdist(desc_img1, desc_img2, metric='sqeuclidean')  # shape (N, M)
+
+    N, M = D.shape
+
+    for i in range(N):
+        # If there are fewer than 2 descriptors in image 2, ratio test isn't defined
+        if M < 2:
+            best_j = int(np.argmin(D[i]))  
+            matches.append((i, best_j, 0.0))
+            continue
+
+        # Find indices of the best and second-best matches small ssd
+        two = np.argpartition(D[i], 2)[:2]   
+        j1, j2 = int(two[0]), int(two[1])
+        d1, d2 = float(D[i, j1]), float(D[i, j2])
+
+
+        if d2 < d1:
+            j1, j2 = j2, j1
+            d1, d2 = d2, d1
+
+        # Handle negligibly small best sssd
+        if d1 < 1e-5:
+            d1 = 1.0
+
+        # Ratio score
+        score = d1 / d2
+        matches.append((i, j1, float(score)))
     # TODO-BLOCK-END
 
     return matches
