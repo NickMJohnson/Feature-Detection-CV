@@ -1,4 +1,5 @@
-# Feature Detection and Matching - Project for Computer Vision @ Cornell
+# Feature Detection and Matching 
+Project for Computer Vision @ Cornell
 
 Implementation of a Harris corner detector and MOPS (Multi-Scale Oriented Patches) feature matching pipeline in Python.
 
